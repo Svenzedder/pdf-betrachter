@@ -1,0 +1,9 @@
+<resources>
+    <color name="primaer">#1F3A68</color>
+    <color name="primaer_hell">#C9D5EA</color>
+    <color name="hintergrund">#E7E9EE</color>
+    <color name="weiss">#FFFFFF</color>
+    <color name="trennlinie">#D3D8E0</color>
+    <color name="text">#1F2430</color>
+    <color name="text_grau">#5B6475</color>
+</resources>

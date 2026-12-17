@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">PDF-Betrachter</string>
+    <string name="kein_dokument">Kein Dokument geöffnet</string>
+    <string name="hinweis_oeffnen">Tippe oben rechts auf das Ordner-Symbol, um ein PDF zu öffnen.</string>
+    <string name="pdf_oeffnen">PDF öffnen</string>
+    <string name="drehen_rechts">90 Grad im Uhrzeigersinn drehen</string>
+    <string name="drehen_180">180 Grad drehen</string>
+    <string name="drehen_links">90 Grad gegen den Uhrzeigersinn drehen</string>
+    <string name="seite_zurueck">Vorherige Seite</string>
+    <string name="seite_vor">Nächste Seite</string>
+    <string name="seite_von">Seite %1$d von %2$d</string>
+    <string name="fehler_oeffnen">Das PDF konnte nicht geöffnet werden.</string>
+    <string name="fehler_passwort">Passwortgeschützte PDFs werden nicht unterstützt.</string>
+</resources>
