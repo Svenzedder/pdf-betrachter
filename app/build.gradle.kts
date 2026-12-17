@@ -11,8 +11,8 @@ android {
         applicationId = "de.svenzedder.pdfbetrachter"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "1.1.1"
     }
 
     buildTypes {
@@ -35,4 +35,7 @@ android {
 dependencies {
     // PDFium: rendert PDFs und öffnet auch passwortgeschützte Dateien.
     implementation("io.legere:pdfiumandroid:1.0.35")
+    // Von PDFium zur Laufzeit benötigt, aber nicht als Abhängigkeit mitgeliefert.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("androidx.annotation:annotation:1.9.1")
 }
