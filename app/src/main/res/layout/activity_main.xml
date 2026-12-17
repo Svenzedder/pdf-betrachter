@@ -59,16 +59,11 @@
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <ImageView
+        <de.svenzedder.pdfbetrachter.ZoomAnsicht
             android:id="@+id/seitenbild"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:layout_marginStart="12dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginEnd="76dp"
-            android:layout_marginBottom="12dp"
-            android:importantForAccessibility="no"
-            android:scaleType="fitCenter" />
+            android:importantForAccessibility="no" />
 
         <TextView
             android:id="@+id/hinweis"
@@ -113,37 +108,63 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- Fußzeile mit Seitenwechsel -->
+    <!-- Fußzeile: links Zoom-Knöpfe, Mitte Seitenwechsel, rechts Drucken -->
     <LinearLayout
         android:id="@+id/fusszeile"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/weiss"
-        android:gravity="center"
+        android:gravity="center_vertical"
         android:minHeight="56dp"
-        android:orientation="horizontal">
-
-        <ImageButton
-            android:id="@+id/btnZurueck"
-            style="@style/SeitenKnopf"
-            android:contentDescription="@string/seite_zurueck"
-            android:src="@drawable/ic_zurueck" />
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="4dp">
 
         <TextView
-            android:id="@+id/seitenanzeige"
-            android:layout_width="wrap_content"
+            android:id="@+id/btnZoom1"
+            style="@style/ZoomKnopf" />
+
+        <TextView
+            android:id="@+id/btnZoom2"
+            style="@style/ZoomKnopf"
+            android:layout_marginStart="6dp" />
+
+        <LinearLayout
+            android:id="@+id/seitenbereich"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginEnd="16dp"
-            android:minWidth="120dp"
+            android:layout_weight="1"
             android:gravity="center"
-            android:textColor="@color/text"
-            android:textSize="14sp" />
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btnZurueck"
+                style="@style/SeitenKnopf"
+                android:contentDescription="@string/seite_zurueck"
+                android:src="@drawable/ic_zurueck" />
+
+            <TextView
+                android:id="@+id/seitenanzeige"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:textColor="@color/text"
+                android:textSize="13sp" />
+
+            <ImageButton
+                android:id="@+id/btnVor"
+                style="@style/SeitenKnopf"
+                android:contentDescription="@string/seite_vor"
+                android:src="@drawable/ic_vor" />
+        </LinearLayout>
 
         <ImageButton
-            android:id="@+id/btnVor"
-            style="@style/SeitenKnopf"
-            android:contentDescription="@string/seite_vor"
-            android:src="@drawable/ic_vor" />
+            android:id="@+id/btnDrucken"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/drucken"
+            android:src="@drawable/ic_drucken"
+            android:tint="@color/primaer" />
     </LinearLayout>
 </LinearLayout>

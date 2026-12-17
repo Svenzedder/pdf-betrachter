@@ -8,7 +8,21 @@
     <string name="drehen_links">90 Grad gegen den Uhrzeigersinn drehen</string>
     <string name="seite_zurueck">Vorherige Seite</string>
     <string name="seite_vor">Nächste Seite</string>
-    <string name="seite_von">Seite %1$d von %2$d</string>
+    <string name="seite_lang">Seite %1$d/%2$d</string>
+    <string name="seite_kurz">%1$d/%2$d</string>
+    <string name="drucken">Drucken</string>
+    <string name="zoom_prozent">%1$d %%</string>
+    <string name="zoom_beschreibung">Zoom %1$d Prozent, lange drücken zum Ändern</string>
+    <string name="zoom_aendern_titel">Zoomwert für diesen Knopf</string>
+    <string name="zoom_aendern_hinweis">Prozent (10 bis 800)</string>
+    <string name="speichern">Speichern</string>
+    <string name="verwerfen">Verwerfen</string>
+    <string name="zoom_ungueltig">Bitte einen Wert von 10 bis 800 eingeben.</string>
+    <string name="passwort_titel">Passwort erforderlich</string>
+    <string name="passwort_falsch">Falsches Passwort – bitte erneut eingeben</string>
+    <string name="passwort_hinweis">Passwort</string>
+    <string name="oeffnen">Öffnen</string>
+    <string name="abbrechen">Abbrechen</string>
+    <string name="druck_fehler">Drucken ist fehlgeschlagen.</string>
     <string name="fehler_oeffnen">Das PDF konnte nicht geöffnet werden.</string>
-    <string name="fehler_passwort">Passwortgeschützte PDFs werden nicht unterstützt.</string>
 </resources>

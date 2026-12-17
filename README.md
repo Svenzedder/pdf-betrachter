@@ -9,9 +9,12 @@ Schlanke Android-App, die ein PDF seitenweise anzeigt.
   2. 180°
   3. 90° gegen den Uhrzeigersinn
 - Seitenwechsel mit den Pfeilen unten oder durch Wischen nach links/rechts
+- Zoom per Zwei-Finger-Geste; unten links zwei Zoom-Knöpfe (Standard 50 % und 100 %, lange drücken = Wert ändern). 100 % = Seite füllt die Bildschirmbreite. Der zuletzt eingestellte Zoom bleibt gespeichert.
+- Unten rechts: Drucken (mit den eingestellten Drehungen)
+- Passwortgeschützte PDFs: Die App fragt nach dem Passwort.
 - Das zuletzt geöffnete Dokument wird beim nächsten Start wieder geöffnet
 
-Die Drehung betrifft nur die Anzeige, die PDF-Datei selbst wird nicht verändert.
+Die Drehung betrifft nur Anzeige und Druck, die PDF-Datei selbst wird nicht verändert.
 
 ## Bauen
 - Android Studio: Projekt öffnen, „Run“.

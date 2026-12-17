@@ -8,9 +8,23 @@
         <item name="android:scaleType">center</item>
     </style>
     <style name="SeitenKnopf">
-        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_width">40dp</item>
         <item name="android:layout_height">48dp</item>
         <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
         <item name="android:tint">@color/primaer</item>
+    </style>
+    <style name="ZoomKnopf">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">36dp</item>
+        <item name="android:minWidth">54dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/zoom_text</item>
+        <item name="android:background">@drawable/zoom_knopf</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
     </style>
 </resources>
