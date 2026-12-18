@@ -44,5 +44,9 @@
                 <data android:mimeType="application/pdf" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".EinstellungenActivity"
+            android:exported="false"
+            android:label="@string/einstellungen" />
     </application>
 </manifest>

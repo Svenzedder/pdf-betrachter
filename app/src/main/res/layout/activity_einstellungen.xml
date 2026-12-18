@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/eWurzel"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/hintergrund"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:id="@+id/eKopf"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/primaer"
+        android:gravity="center_vertical"
+        android:minHeight="56dp"
+        android:orientation="horizontal"
+        android:paddingStart="4dp"
+        android:paddingEnd="8dp">
+
+        <ImageButton
+            android:id="@+id/btnZurueckE"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/zurueck"
+            android:src="@drawable/ic_pfeil_zurueck" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/einstellungen"
+            android:textColor="@color/weiss"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnAlle"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:background="@drawable/alle_knopf"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="@string/alle_ausklappen"
+            android:textColor="@color/weiss"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/eScroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:padding="12dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/kachelListe"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:text="@string/kachel_hinweis"
+                android:textColor="@color/text_grau"
+                android:textSize="11sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/versionZeile"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/weiss"
+        android:gravity="center"
+        android:minHeight="40dp"
+        android:textColor="@color/text_grau"
+        android:textSize="12sp" />
+</LinearLayout>

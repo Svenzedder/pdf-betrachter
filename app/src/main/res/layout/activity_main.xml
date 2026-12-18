@@ -45,7 +45,7 @@
 
         <ImageButton
             android:id="@+id/btnFavoriten"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/favoriten"
@@ -53,11 +53,19 @@
 
         <ImageButton
             android:id="@+id/btnOeffnen"
-            android:layout_width="48dp"
+            android:layout_width="44dp"
             android:layout_height="48dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/pdf_oeffnen"
             android:src="@drawable/ic_ordner" />
+
+        <ImageButton
+            android:id="@+id/btnEinstellungen"
+            android:layout_width="44dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/einstellungen"
+            android:src="@drawable/ic_zahnrad" />
     </LinearLayout>
 
     <!-- Anzeigebereich -->

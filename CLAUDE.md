@@ -28,12 +28,13 @@ Sprache: Deutsch, knapp und präzise.
 - Build: `./gradlew assembleRelease` (Release mit Debug-Schlüssel signiert). Vor Abgabe `./gradlew lintRelease` ohne Fehler.
 - Android 15 ist randlos: Kopf- und Fußzeile über Window-Insets freihalten.
 
-## Funktionen (Stand 1.3.0)
+## Funktionen (Stand 1.4.0)
 PDF öffnen (Ordner-Symbol, „Öffnen mit“, Teilen), drei verschiebbare Dreh-Knöpfe (90° rechts, 180°, 90° links) je Seite,
 Zoom per Geste und zwei belegbare Zoom-Knöpfe (10–800 %, zuletzt gewählter Zoom bleibt), Seitenanzeige passt sich der Breite an,
 Löschen, Verschieben, Drucken (mit Drehungen), Favoriten und zuletzt genutzte Ordner, Passwortabfrage.
 Übergebene Dateien mit bekanntem Speicherort werden über den Pfad gelöscht/verschoben (Recht „Zugriff auf alle Dateien“);
 Cloud-Dateien/Anhänge: Löschen ausgegraut, Verschieben legt eine Kopie ab.
+Einstellungen (Zahnrad) mit Kacheln Zoom, Dreh-Knöpfe, Ordner, Dateizugriff; Version zentriert in der letzten Zeile.
 
 ## Offen (nächste Version)
-- Einstellungen mit Zahnrad und Kacheln (Zoom, Dreh-Knöpfe zurücksetzen, Ordner verwalten, Dateizugriff) und Versionsanzeige.
+- (nichts)

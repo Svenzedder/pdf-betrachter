@@ -40,6 +40,10 @@ class Ordnerliste(context: Context) {
         return lesen(KEY_LETZTE).filter { it.schluessel !in fav }.take(anzahl)
     }
 
+    fun favoritenLeeren() = prefs.edit().remove(KEY_FAVORITEN).apply()
+
+    fun letzteLeeren() = prefs.edit().remove(KEY_LETZTE).apply()
+
     fun istFavorit(o: Ordner) = favoriten().any { it.schluessel == o.schluessel }
 
     /** Ordner als zuletzt genutzt merken (an erster Stelle). */

@@ -135,6 +135,9 @@ class MainActivity : Activity() {
         btnLoeschen.setOnClickListener { loeschenFragen() }
         btnVerschieben.setOnClickListener { verschiebenStarten() }
         findViewById<View>(R.id.btnFavoriten).setOnClickListener { ordnerDialog() }
+        findViewById<View>(R.id.btnEinstellungen).setOnClickListener {
+            startActivity(Intent(this, EinstellungenActivity::class.java))
+        }
         drehKnoepfe.forEach { verschiebbarMachen(it) }
         findViewById<View>(R.id.anzeige).addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
             if (r - l != or - ol || b - t != ob - ot) drehLeistePositionieren()
@@ -793,6 +796,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Änderungen aus den Einstellungen übernehmen
+        zoomKnoepfeBeschriften()
+        if (einstellungen.contains(KEY_LEISTE_X)) drehLeistePositionieren() else {
+            drehLeiste.translationX = 0f
+            drehLeiste.translationY = 0f
+        }
         val aktion = nachRecht ?: return
         if (hatDateiRecht()) { nachRecht = null; aktion() }
     }
