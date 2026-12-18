@@ -16,6 +16,7 @@ Schlanke Android-App, die ein PDF seitenweise anzeigt.
 - Langer Druck auf einen Zoom-Knopf: aktuelle Zoomstufe als Vorschlag, Eingabefeld und Schiebeleiste (10–800 %)
 - Unten rechts: Löschen (mit Sicherheitsabfrage), Verschieben in einen anderen Ordner, Drucken
 - Stern-Knopf oben: Favoriten und zuletzt genutzte Ordner (bis zu 10; jeder Favorit verringert die Zahl der letzten Ordner um 1, mindestens 3). Langer Druck setzt bzw. entfernt einen Favoriten.
+- Per „Öffnen mit“ übergebene Dateien: Ist der Speicherort bekannt, löscht/verschiebt die App sie direkt (Recht „Zugriff auf alle Dateien“, wird beim ersten Mal abgefragt). Cloud-Dateien und Anhänge: Löschen ausgegraut, Verschieben legt eine Kopie ab.
 - Das zuletzt geöffnete Dokument wird beim nächsten Start wieder geöffnet
 
 Die Drehung betrifft nur Anzeige und Druck, die PDF-Datei selbst wird nicht verändert.

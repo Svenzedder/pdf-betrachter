@@ -14,6 +14,14 @@ import android.os.Looper
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.provider.DocumentsContract
+import android.provider.Settings
+import android.Manifest
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
+import android.os.Build
+import android.os.Environment
+import java.io.File
+import java.io.FileInputStream
 import android.provider.OpenableColumns
 import android.text.InputType
 import android.view.HapticFeedbackConstants
@@ -71,6 +79,14 @@ class MainActivity : Activity() {
     /** Ordner, für den gerade eine Freigabe angefragt wird. */
     private var wartendeFreigabe: Ordner? = null
     private val ordnerliste by lazy { Ordnerliste(this) }
+
+    /** Wie das geöffnete Dokument gelöscht werden kann. */
+    private enum class LoeschWeg { ANBIETER, PFAD, KEINER }
+    private var loeschWeg = LoeschWeg.KEINER
+    private var dateiPfad: String? = null
+    private var dateiGroesse = -1L
+    /** Aktion, die nach Erteilen des Rechts „Zugriff auf alle Dateien“ fortgesetzt wird. */
+    private var nachRecht: (() -> Unit)? = null
 
     private val einstellungen by lazy { getSharedPreferences("einstellungen", MODE_PRIVATE) }
 
@@ -252,6 +268,7 @@ class MainActivity : Activity() {
             dokument = uri
             aktuellesPasswort = passwort
             einstellungen.edit().putString(KEY_LETZTES, uri.toString()).apply()
+            loeschWegErmitteln(uri)
             dateiname.text = anzeigeName(uri)
             seite = seite.coerceIn(0, max(0, seitenzahl - 1))
         } catch (e: PdfPasswordException) {
@@ -426,10 +443,13 @@ class MainActivity : Activity() {
         val offen = pdf != null && seitenzahl > 0
         hinweis.visibility = if (offen) View.GONE else View.VISIBLE
         drehKnoepfe.forEach { it.isEnabled = offen; it.alpha = if (offen) 1f else 0.4f }
-        listOf(btnDrucken, btnLoeschen, btnVerschieben).forEach {
+        listOf(btnDrucken, btnVerschieben).forEach {
             it.isEnabled = offen
             it.alpha = if (offen) 1f else 0.3f
         }
+        // Cloud-Dateien und Anhänge ohne Speicherort lassen sich nicht löschen: Knopf ausgegraut.
+        btnLoeschen.isEnabled = offen && loeschWeg != LoeschWeg.KEINER
+        btnLoeschen.alpha = if (btnLoeschen.isEnabled) 1f else 0.3f
         btnZurueck.isEnabled = offen && seite > 0
         btnVor.isEnabled = offen && seite < seitenzahl - 1
         btnZurueck.alpha = if (btnZurueck.isEnabled) 1f else 0.3f
@@ -738,21 +758,63 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- Löschen und Verschieben
 
-    private fun schreibrechtPruefen(uri: Uri): Boolean {
-        if (Dokumente.darfLoeschen(this, uri) == false) {
-            Toast.makeText(this, R.string.keine_schreibrechte, Toast.LENGTH_LONG).show()
-            return false
+    private fun loeschWegErmitteln(uri: Uri) {
+        dateiGroesse = Dokumente.groesse(contentResolver, uri)
+        dateiPfad = null
+        loeschWeg = when {
+            Dokumente.darfLoeschen(this, uri) == true -> LoeschWeg.ANBIETER
+            else -> {
+                dateiPfad = Dokumente.echterPfad(this, uri)
+                if (dateiPfad != null) LoeschWeg.PFAD else LoeschWeg.KEINER
+            }
         }
-        return true
+        dateiPfad?.let { p -> Dokumente.ordnerAusPfad(p)?.let { ordnerliste.merken(it) } }
+    }
+
+    private fun hatDateiRecht(): Boolean =
+        if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        else checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+
+    /** Führt [aktion] aus, sobald das Recht „Zugriff auf alle Dateien“ vorliegt (fragt einmalig danach). */
+    private fun mitDateiRecht(aktion: () -> Unit) {
+        if (hatDateiRecht()) { aktion(); return }
+        nachRecht = aktion
+        if (Build.VERSION.SDK_INT >= 30) {
+            Toast.makeText(this, R.string.recht_hinweis, Toast.LENGTH_LONG).show()
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+            } catch (_: Exception) {
+                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else {
+            requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), REQ_RECHT)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val aktion = nachRecht ?: return
+        if (hatDateiRecht()) { nachRecht = null; aktion() }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQ_RECHT) {
+            val aktion = nachRecht
+            nachRecht = null
+            if (hatDateiRecht()) aktion?.invoke() else Toast.makeText(this, R.string.recht_fehlt, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun loeschenFragen() {
         val uri = dokument ?: return
-        if (!schreibrechtPruefen(uri)) return
+        if (loeschWeg == LoeschWeg.KEINER) return
         AlertDialog.Builder(this)
             .setTitle(R.string.loeschen)
             .setMessage(getString(R.string.loeschen_frage, dateiname.text))
-            .setPositiveButton(R.string.loeschen_knopf) { _, _ -> loeschen(uri) }
+            .setPositiveButton(R.string.loeschen_knopf) { _, _ ->
+                if (loeschWeg == LoeschWeg.PFAD) mitDateiRecht { loeschen(uri) } else loeschen(uri)
+            }
             .setNegativeButton(R.string.abbrechen, null)
             .show()
     }
@@ -760,9 +822,12 @@ class MainActivity : Activity() {
     /** Dokument schließen, kurz warten, bis die Sperre aufgehoben ist, dann löschen. */
     private fun loeschen(uri: Uri) {
         val passwort = aktuellesPasswort
+        val weg = loeschWeg
+        val pfad = dateiPfad
+        val groesse = dateiGroesse
         schliessen()
         hintergrund.execute {
-            val ok = Dokumente.loeschenMitWarten(contentResolver, uri)
+            val ok = original(uri, weg, pfad, groesse)
             haupt.post {
                 if (ok) {
                     if (einstellungen.getString(KEY_LETZTES, null) == uri.toString()) {
@@ -780,19 +845,37 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun verschiebenStarten() {
-        val uri = dokument ?: return
-        if (!schreibrechtPruefen(uri)) return
-        @Suppress("DEPRECATION")
-        startActivityForResult(Dokumente.ordnerAuswahlIntent(Dokumente.elternOrdner(uri)), REQ_VERSCHIEBEN)
+    /** Löscht das Original auf dem passenden Weg (läuft im Hintergrund). */
+    private fun original(uri: Uri, weg: LoeschWeg, pfad: String?, groesse: Long): Boolean = when (weg) {
+        LoeschWeg.ANBIETER -> Dokumente.loeschenMitWarten(contentResolver, uri)
+        LoeschWeg.PFAD -> pfad != null && Dokumente.pfadLoeschenMitWarten(pfad, groesse).also { ok ->
+            if (ok) MediaScannerConnection.scanFile(this, arrayOf(pfad), null, null)
+        }
+        LoeschWeg.KEINER -> false
     }
 
-    /** Kopiert die Datei in den Zielordner und löscht danach das Original. */
+    private fun verschiebenStarten() {
+        val uri = dokument ?: return
+        val start = Dokumente.elternOrdner(uri) ?: dateiPfad?.let { Dokumente.ordnerAusPfad(it) }
+        val auswahl = {
+            @Suppress("DEPRECATION")
+            startActivityForResult(Dokumente.ordnerAuswahlIntent(start), REQ_VERSCHIEBEN)
+        }
+        if (loeschWeg == LoeschWeg.PFAD) mitDateiRecht(auswahl) else auswahl()
+    }
+
+    /**
+     * Kopiert die Datei in den Zielordner und löscht danach das Original.
+     * Ohne Speicherort (Cloud, Anhang) wird nur kopiert – die Datei wird dort abgelegt.
+     */
     private fun verschieben(baum: Uri) {
         val quelle = dokument ?: return
         val passwort = aktuellesPasswort
         val name = dateiname.text.toString()
         val ziel = Dokumente.ordnerAusBaum(contentResolver, baum)
+        val weg = loeschWeg
+        val pfad = dateiPfad
+        val groesse = dateiGroesse
         schliessen()
         hintergrund.execute {
             var neu: Uri? = null
@@ -800,13 +883,17 @@ class MainActivity : Activity() {
                 val ordnerUri = DocumentsContract.buildDocumentUriUsingTree(baum, ziel.dokumentId)
                 neu = DocumentsContract.createDocument(contentResolver, ordnerUri, "application/pdf", name)
                     ?: throw IllegalStateException()
-                contentResolver.openInputStream(quelle)!!.use { ein ->
-                    contentResolver.openOutputStream(neu!!)!!.use { aus -> ein.copyTo(aus) }
-                }
-                if (Dokumente.loeschenMitWarten(contentResolver, quelle)) true else {
-                    // Original ließ sich nicht löschen: Kopie wieder entfernen, damit nichts doppelt liegt.
-                    try { DocumentsContract.deleteDocument(contentResolver, neu!!) } catch (_: Exception) {}
-                    false
+                val ein = if (weg == LoeschWeg.PFAD && pfad != null && File(pfad).canRead()) FileInputStream(pfad)
+                else contentResolver.openInputStream(quelle)!!
+                ein.use { contentResolver.openOutputStream(neu!!)!!.use { aus -> it.copyTo(aus) } }
+                when {
+                    weg == LoeschWeg.KEINER -> true
+                    original(quelle, weg, pfad, groesse) -> true
+                    else -> {
+                        // Original ließ sich nicht löschen: Kopie wieder entfernen, damit nichts doppelt liegt.
+                        try { DocumentsContract.deleteDocument(contentResolver, neu!!) } catch (_: Exception) {}
+                        false
+                    }
                 }
             } catch (_: Exception) {
                 neu?.let { try { DocumentsContract.deleteDocument(contentResolver, it) } catch (_: Exception) {} }
@@ -815,7 +902,9 @@ class MainActivity : Activity() {
             haupt.post {
                 if (ok && neu != null) {
                     ordnerliste.merken(ziel)
-                    Toast.makeText(this, getString(R.string.verschoben, ziel.name), Toast.LENGTH_SHORT).show()
+                    if (weg != LoeschWeg.KEINER) {
+                        Toast.makeText(this, getString(R.string.verschoben, ziel.name), Toast.LENGTH_SHORT).show()
+                    }
                     oeffnen(neu!!, behalteZustand = true, passwort = passwort)
                 } else {
                     Toast.makeText(this, R.string.verschieben_fehler, Toast.LENGTH_LONG).show()
@@ -880,6 +969,7 @@ class MainActivity : Activity() {
         private const val REQ_OEFFNEN = 1
         private const val REQ_ORDNER = 2
         private const val REQ_VERSCHIEBEN = 3
+        private const val REQ_RECHT = 4
         private const val KEY_LEISTE_X = "drehLeisteX"
         private const val KEY_LEISTE_Y = "drehLeisteY"
         private const val MAX_KANTE = 4096f

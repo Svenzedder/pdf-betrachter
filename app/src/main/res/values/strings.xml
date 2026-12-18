@@ -43,7 +43,8 @@
     <string name="loeschen_knopf">Löschen</string>
     <string name="geloescht">Datei gelöscht</string>
     <string name="loeschen_fehler">Die Datei konnte nicht gelöscht werden.</string>
-    <string name="keine_schreibrechte">Für diese Datei fehlen die Schreibrechte. Bitte über das Ordner-Symbol oder die Favoriten öffnen.</string>
+    <string name="recht_hinweis">Bitte „Zugriff auf alle Dateien“ für den PDF-Betrachter erlauben und zurückkehren.</string>
+    <string name="recht_fehlt">Ohne Dateizugriff kann diese Datei nicht gelöscht oder verschoben werden.</string>
     <string name="verschieben">Datei verschieben</string>
     <string name="verschoben">Verschoben nach „%1$s“</string>
     <string name="verschieben_fehler">Die Datei konnte nicht verschoben werden.</string>

@@ -6,6 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.provider.OpenableColumns
+import android.os.Environment
+import java.io.File
 
 /** Hilfsfunktionen rund um das Storage Access Framework. */
 object Dokumente {
@@ -89,6 +92,88 @@ object Dokumente {
                 if (DocumentsContract.deleteDocument(cr, uri)) return true
             } catch (_: Exception) {
             }
+        }
+        return false
+    }
+
+    /** Dateigröße laut Anbieter, -1 wenn unbekannt. */
+    fun groesse(cr: ContentResolver, uri: Uri): Long = try {
+        cr.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else -1L
+        } ?: -1L
+    } catch (_: Exception) {
+        -1L
+    }
+
+    /**
+     * Versucht, den echten Speicherort einer übergebenen Datei zu ermitteln
+     * (interner Speicher, SD-Karte). Cloud-Dateien und Mail-Anhänge haben keinen – dann null.
+     */
+    fun echterPfad(context: Context, uri: Uri): String? {
+        if (uri.scheme == "file") return uri.path
+        if (uri.scheme != "content") return null
+        val kandidaten = ArrayList<String>()
+        // 1. Dokument-ID des Speicheranbieters, z. B. "primary:Download/a.pdf" oder "1A2B-3C4D:Scans/a.pdf"
+        try {
+            if (DocumentsContract.isDocumentUri(context, uri)) {
+                val id = DocumentsContract.getDocumentId(uri)
+                when {
+                    id.startsWith("raw:") -> kandidaten.add(id.removePrefix("raw:"))
+                    uri.authority == EXTERNER_SPEICHER && id.contains(':') -> {
+                        val vol = id.substringBefore(':')
+                        val rest = id.substringAfter(':')
+                        val basis = if (vol.equals("primary", true)) Environment.getExternalStorageDirectory().path else "/storage/$vol"
+                        kandidaten.add("$basis/$rest")
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        // 2. Spalte "_data" (MediaStore und viele Dateimanager)
+        try {
+            context.contentResolver.query(uri, arrayOf("_data"), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0)?.let { kandidaten.add(it) }
+            }
+        } catch (_: Exception) {
+        }
+        // 3. Pfad steckt in der Adresse, z. B. content://dateimanager/root/storage/emulated/0/Download/a.pdf
+        val pfad = Uri.decode(uri.encodedPath ?: "")
+        listOf("/storage/", "/sdcard/", "/mnt/").forEach { m ->
+            val i = pfad.indexOf(m)
+            if (i >= 0) kandidaten.add(pfad.substring(i))
+        }
+        val name = anzeigeName(context.contentResolver, uri)
+            ?: try { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } } catch (_: Exception) { null }
+        return kandidaten
+            .map { it.replace("/sdcard/", Environment.getExternalStorageDirectory().path + "/") }
+            .firstOrNull { k -> k.startsWith("/") && (name == null || File(k).name == name) }
+    }
+
+    /** Ordner (für die Liste der letzten Ordner) aus einem Dateipfad im Speicher. */
+    fun ordnerAusPfad(pfad: String): Ordner? {
+        val basis = Environment.getExternalStorageDirectory().path
+        val ordner = File(pfad).parent ?: return null
+        val (vol, rest) = when {
+            ordner == basis -> "primary" to ""
+            ordner.startsWith("$basis/") -> "primary" to ordner.removePrefix("$basis/")
+            ordner.startsWith("/storage/") -> {
+                val teile = ordner.removePrefix("/storage/").split('/', limit = 2)
+                teile[0] to (teile.getOrNull(1) ?: "")
+            }
+            else -> return null
+        }
+        val name = if (rest.isEmpty()) "Speicher" else rest.substringAfterLast('/')
+        return Ordner(EXTERNER_SPEICHER, "$vol:$rest", name, rest.ifEmpty { name })
+    }
+
+    /** Löscht über den Dateipfad (wie ein Dateimanager), mit Prüfung von Name und Größe. */
+    fun pfadLoeschenMitWarten(pfad: String, groesse: Long): Boolean {
+        val datei = File(pfad)
+        repeat(6) {
+            Thread.sleep(300)
+            if (!datei.exists()) return false
+            if (groesse >= 0 && datei.length() != groesse) return false
+            if (datei.delete()) return true
         }
         return false
     }
