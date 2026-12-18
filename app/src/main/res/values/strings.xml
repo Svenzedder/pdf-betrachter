@@ -25,4 +25,26 @@
     <string name="abbrechen">Abbrechen</string>
     <string name="druck_fehler">Drucken ist fehlgeschlagen.</string>
     <string name="fehler_oeffnen">Das PDF konnte nicht geöffnet werden.</string>
+    <string name="zoom_leiste">Zoomstufe einstellen</string>
+    <string name="favoriten">Favoriten und zuletzt genutzte Ordner</string>
+    <string name="ordner_titel">Ordner</string>
+    <string name="ordner_hinweis">Lange drücken: Favorit setzen oder entfernen</string>
+    <string name="ordner_favoriten">Favoriten</string>
+    <string name="ordner_letzte">Zuletzt genutzt</string>
+    <string name="ordner_waehlen">Anderen Ordner wählen …</string>
+    <string name="ordner_leer">Keine PDFs in diesem Ordner</string>
+    <string name="ordner_hoch">Übergeordneter Ordner</string>
+    <string name="ordner_fehler">Der Ordner konnte nicht gelesen werden.</string>
+    <string name="favorit_gesetzt">Als Favorit gespeichert</string>
+    <string name="favorit_entfernt">Favorit entfernt</string>
+    <string name="schliessen">Schließen</string>
+    <string name="loeschen">Datei löschen</string>
+    <string name="loeschen_frage">Soll die Datei „%1$s“ wirklich gelöscht werden?</string>
+    <string name="loeschen_knopf">Löschen</string>
+    <string name="geloescht">Datei gelöscht</string>
+    <string name="loeschen_fehler">Die Datei konnte nicht gelöscht werden.</string>
+    <string name="keine_schreibrechte">Für diese Datei fehlen die Schreibrechte. Bitte über das Ordner-Symbol oder die Favoriten öffnen.</string>
+    <string name="verschieben">Datei verschieben</string>
+    <string name="verschoben">Verschoben nach „%1$s“</string>
+    <string name="verschieben_fehler">Die Datei konnte nicht verschoben werden.</string>
 </resources>

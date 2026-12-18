@@ -44,6 +44,14 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/btnFavoriten"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/favoriten"
+            android:src="@drawable/ic_stern" />
+
+        <ImageButton
             android:id="@+id/btnOeffnen"
             android:layout_width="48dp"
             android:layout_height="48dp"
@@ -79,6 +87,7 @@
 
         <!-- Drei Dreh-Knöpfe oben rechts, von oben nach unten -->
         <LinearLayout
+            android:id="@+id/drehLeiste"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="top|end"
@@ -159,12 +168,21 @@
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/btnLoeschen"
+            style="@style/FussKnopf"
+            android:contentDescription="@string/loeschen"
+            android:src="@drawable/ic_loeschen" />
+
+        <ImageButton
+            android:id="@+id/btnVerschieben"
+            style="@style/FussKnopf"
+            android:contentDescription="@string/verschieben"
+            android:src="@drawable/ic_verschieben" />
+
+        <ImageButton
             android:id="@+id/btnDrucken"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            style="@style/FussKnopf"
             android:contentDescription="@string/drucken"
-            android:src="@drawable/ic_drucken"
-            android:tint="@color/primaer" />
+            android:src="@drawable/ic_drucken" />
     </LinearLayout>
 </LinearLayout>

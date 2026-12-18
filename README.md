@@ -12,6 +12,10 @@ Schlanke Android-App, die ein PDF seitenweise anzeigt.
 - Zoom per Zwei-Finger-Geste; unten links zwei Zoom-Knöpfe (Standard 50 % und 100 %, lange drücken = Wert ändern). 100 % = Seite füllt die Bildschirmbreite. Der zuletzt eingestellte Zoom bleibt gespeichert.
 - Unten rechts: Drucken (mit den eingestellten Drehungen)
 - Passwortgeschützte PDFs: Die App fragt nach dem Passwort.
+- Dreh-Knöpfe per langem Druck frei verschiebbar; die Position bleibt gespeichert
+- Langer Druck auf einen Zoom-Knopf: aktuelle Zoomstufe als Vorschlag, Eingabefeld und Schiebeleiste (10–800 %)
+- Unten rechts: Löschen (mit Sicherheitsabfrage), Verschieben in einen anderen Ordner, Drucken
+- Stern-Knopf oben: Favoriten und zuletzt genutzte Ordner (bis zu 10; jeder Favorit verringert die Zahl der letzten Ordner um 1, mindestens 3). Langer Druck setzt bzw. entfernt einen Favoriten.
 - Das zuletzt geöffnete Dokument wird beim nächsten Start wieder geöffnet
 
 Die Drehung betrifft nur Anzeige und Druck, die PDF-Datei selbst wird nicht verändert.

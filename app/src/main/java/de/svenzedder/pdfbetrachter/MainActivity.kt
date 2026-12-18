@@ -13,14 +13,24 @@ import android.os.Handler
 import android.os.Looper
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.text.InputType
+import android.view.HapticFeedbackConstants
+import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.BaseAdapter
 import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.ListView
+import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import io.legere.pdfiumandroid.PdfDocument
@@ -56,6 +66,11 @@ class MainActivity : Activity() {
     /** Zählt Darstellungsaufträge; veraltete Ergebnisse werden verworfen. */
     private var auftrag = 0
     private var dargestellteBreite = 0
+    /** Passwort des geöffneten Dokuments (nur im Speicher), für erneutes Öffnen nach dem Verschieben. */
+    private var aktuellesPasswort: String? = null
+    /** Ordner, für den gerade eine Freigabe angefragt wird. */
+    private var wartendeFreigabe: Ordner? = null
+    private val ordnerliste by lazy { Ordnerliste(this) }
 
     private val einstellungen by lazy { getSharedPreferences("einstellungen", MODE_PRIVATE) }
 
@@ -69,6 +84,9 @@ class MainActivity : Activity() {
     private lateinit var btnVor: ImageButton
     private lateinit var btnDrucken: ImageButton
     private lateinit var zoomKnoepfe: List<TextView>
+    private lateinit var btnLoeschen: ImageButton
+    private lateinit var btnVerschieben: ImageButton
+    private lateinit var drehLeiste: View
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,6 +101,9 @@ class MainActivity : Activity() {
         btnZurueck = findViewById(R.id.btnZurueck)
         btnVor = findViewById(R.id.btnVor)
         btnDrucken = findViewById(R.id.btnDrucken)
+        btnLoeschen = findViewById(R.id.btnLoeschen)
+        btnVerschieben = findViewById(R.id.btnVerschieben)
+        drehLeiste = findViewById(R.id.drehLeiste)
         drehKnoepfe = listOf(findViewById(R.id.btnRechts), findViewById(R.id.btn180), findViewById(R.id.btnLinks))
         zoomKnoepfe = listOf(findViewById(R.id.btnZoom1), findViewById(R.id.btnZoom2))
 
@@ -95,6 +116,13 @@ class MainActivity : Activity() {
         btnZurueck.setOnClickListener { seiteWechseln(seite - 1) }
         btnVor.setOnClickListener { seiteWechseln(seite + 1) }
         btnDrucken.setOnClickListener { drucken() }
+        btnLoeschen.setOnClickListener { loeschenFragen() }
+        btnVerschieben.setOnClickListener { verschiebenStarten() }
+        findViewById<View>(R.id.btnFavoriten).setOnClickListener { ordnerDialog() }
+        drehKnoepfe.forEach { verschiebbarMachen(it) }
+        findViewById<View>(R.id.anzeige).addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) drehLeistePositionieren()
+        }
         zoomKnoepfe.forEachIndexed { i, k ->
             k.setOnClickListener { zoomSetzen(zoomKnopfWert(i).toFloat()) }
             k.setOnLongClickListener { zoomKnopfAendern(i); true }
@@ -150,15 +178,25 @@ class MainActivity : Activity() {
     @Deprecated("Activity-API ohne AndroidX")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == REQ_OEFFNEN && resultCode == RESULT_OK) {
-            val uri = data?.data ?: return
-            try {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                einstellungen.edit().putString(KEY_LETZTES, uri.toString()).apply()
-            } catch (_: SecurityException) {
-                // Nicht jeder Anbieter erlaubt dauerhaften Zugriff – dann nur für diese Sitzung.
+        if (resultCode != RESULT_OK) { wartendeFreigabe = null; return }
+        val uri = data?.data ?: return
+        when (requestCode) {
+            REQ_OEFFNEN -> {
+                Dokumente.freigabeUebernehmen(this, uri)
+                Dokumente.elternOrdner(uri)?.let { ordnerliste.merken(it) }
+                oeffnen(uri)
             }
-            oeffnen(uri)
+            REQ_ORDNER -> {
+                Dokumente.freigabeUebernehmen(this, uri)
+                val o = Dokumente.ordnerAusBaum(contentResolver, uri)
+                wartendeFreigabe = null
+                ordnerliste.merken(o)
+                ordnerAnzeigen(uri, listOf(o.dokumentId))
+            }
+            REQ_VERSCHIEBEN -> {
+                Dokumente.freigabeUebernehmen(this, uri)
+                verschieben(uri)
+            }
         }
     }
 
@@ -168,6 +206,10 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/pdf"
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION
+            )
         }
         @Suppress("DEPRECATION")
         startActivityForResult(intent, REQ_OEFFNEN)
@@ -185,7 +227,9 @@ class MainActivity : Activity() {
     private fun letztesDokument(): Uri? {
         val text = einstellungen.getString(KEY_LETZTES, null) ?: return null
         val uri = Uri.parse(text)
-        val erlaubt = contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
+        val erlaubt = contentResolver.persistedUriPermissions.any {
+            it.isReadPermission && (it.uri == uri || (DocumentsContract.isTreeUri(it.uri) && uri.toString().startsWith(it.uri.toString())))
+        }
         return if (erlaubt) uri else null
     }
 
@@ -206,6 +250,8 @@ class MainActivity : Activity() {
             pdf = neu
             seitenzahl = neu.getPageCount()
             dokument = uri
+            aktuellesPasswort = passwort
+            einstellungen.edit().putString(KEY_LETZTES, uri.toString()).apply()
             dateiname.text = anzeigeName(uri)
             seite = seite.coerceIn(0, max(0, seitenzahl - 1))
         } catch (e: PdfPasswordException) {
@@ -310,24 +356,50 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Langer Druck auf einen Zoom-Knopf: aktuelle Zoomstufe als Vorschlag, Eingabefeld und Schiebeleiste. */
     private fun zoomKnopfAendern(i: Int) {
-        val feld = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER
-            setText(zoomKnopfWert(i).toString())
-            hint = getString(R.string.zoom_aendern_hinweis)
-            selectAll()
-            isSingleLine = true
-        }
+        val inhalt = LayoutInflater.from(this).inflate(R.layout.dialog_zoom, null)
+        val feld = inhalt.findViewById<EditText>(R.id.zoomFeld)
+        val leiste = inhalt.findViewById<SeekBar>(R.id.zoomLeiste)
+        val min = ZoomAnsicht.MIN_ZOOM.toInt()
+        val max = ZoomAnsicht.MAX_ZOOM.toInt()
+        val start = ansicht.zoom.roundToInt().coerceIn(min, max)
+        leiste.max = max - min
+        leiste.progress = start - min
+        feld.setText(start.toString())
+        feld.setSelection(feld.text.length)
+        var intern = false
+        leiste.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar, wert: Int, vomNutzer: Boolean) {
+                if (!vomNutzer || intern) return
+                intern = true
+                feld.setText((wert + min).toString())
+                feld.setSelection(feld.text.length)
+                feld.error = null
+                intern = false
+            }
+            override fun onStartTrackingTouch(s: SeekBar) {}
+            override fun onStopTrackingTouch(s: SeekBar) {}
+        })
+        feld.addTextChangedListener(object : android.text.TextWatcher {
+            override fun afterTextChanged(e: android.text.Editable?) {
+                if (intern) return
+                val w = e?.toString()?.toIntOrNull() ?: return
+                if (w in min..max) { intern = true; leiste.progress = w - min; intern = false }
+            }
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+        })
         val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.zoom_aendern_titel)
-            .setView(rahmen(feld))
+            .setView(inhalt)
             .setPositiveButton(R.string.speichern, null)
             .setNegativeButton(R.string.verwerfen, null)
             .create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val wert = feld.text.toString().toIntOrNull()
-                if (wert == null || wert < ZoomAnsicht.MIN_ZOOM || wert > ZoomAnsicht.MAX_ZOOM) {
+                if (wert == null || wert < min || wert > max) {
                     feld.error = getString(R.string.zoom_ungueltig)
                 } else {
                     einstellungen.edit().putInt(if (i == 0) KEY_ZOOM_KNOPF1 else KEY_ZOOM_KNOPF2, wert).apply()
@@ -338,7 +410,6 @@ class MainActivity : Activity() {
             }
         }
         dialog.show()
-        feld.requestFocus()
     }
 
     private fun rahmen(feld: View): View {
@@ -355,8 +426,10 @@ class MainActivity : Activity() {
         val offen = pdf != null && seitenzahl > 0
         hinweis.visibility = if (offen) View.GONE else View.VISIBLE
         drehKnoepfe.forEach { it.isEnabled = offen; it.alpha = if (offen) 1f else 0.4f }
-        btnDrucken.isEnabled = offen
-        btnDrucken.alpha = if (offen) 1f else 0.3f
+        listOf(btnDrucken, btnLoeschen, btnVerschieben).forEach {
+            it.isEnabled = offen
+            it.alpha = if (offen) 1f else 0.3f
+        }
         btnZurueck.isEnabled = offen && seite > 0
         btnVor.isEnabled = offen && seite < seitenzahl - 1
         btnZurueck.alpha = if (btnZurueck.isEnabled) 1f else 0.3f
@@ -429,6 +502,329 @@ class MainActivity : Activity() {
         }
     }
 
+    // ---------------------------------------------------------------- Dreh-Knöpfe verschieben
+
+    /** Langer Druck auf einen Dreh-Knopf: die Knopfleiste folgt dem Finger und bleibt dort stehen. */
+    private fun verschiebbarMachen(knopf: View) {
+        val wartezeit = ViewConfiguration.getLongPressTimeout().toLong()
+        val toleranz = ViewConfiguration.get(this).scaledTouchSlop
+        var ziehen = false
+        var startX = 0f
+        var startY = 0f
+        var leisteX = 0f
+        var leisteY = 0f
+        val langDruck = Runnable {
+            ziehen = true
+            knopf.isPressed = false
+            knopf.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            drehLeiste.alpha = 0.85f
+        }
+        knopf.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    ziehen = false
+                    startX = e.rawX; startY = e.rawY
+                    leisteX = drehLeiste.x; leisteY = drehLeiste.y
+                    knopf.postDelayed(langDruck, wartezeit)
+                    false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!ziehen) {
+                        if (abs(e.rawX - startX) > toleranz || abs(e.rawY - startY) > toleranz) knopf.removeCallbacks(langDruck)
+                        false
+                    } else {
+                        val eltern = drehLeiste.parent as View
+                        drehLeiste.x = (leisteX + e.rawX - startX).coerceIn(0f, (eltern.width - drehLeiste.width).toFloat().coerceAtLeast(0f))
+                        drehLeiste.y = (leisteY + e.rawY - startY).coerceIn(0f, (eltern.height - drehLeiste.height).toFloat().coerceAtLeast(0f))
+                        true
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    knopf.removeCallbacks(langDruck)
+                    if (ziehen) {
+                        ziehen = false
+                        drehLeiste.alpha = 1f
+                        drehLeistePositionSpeichern()
+                        true
+                    } else false
+                }
+                else -> ziehen
+            }
+        }
+    }
+
+    private fun drehLeistePositionSpeichern() {
+        val eltern = drehLeiste.parent as View
+        val frei = eltern.width - drehLeiste.width
+        val freiY = eltern.height - drehLeiste.height
+        // Als Anteil speichern, damit die Position auch nach dem Drehen des Handys passt.
+        einstellungen.edit()
+            .putFloat(KEY_LEISTE_X, if (frei > 0) drehLeiste.x / frei else 1f)
+            .putFloat(KEY_LEISTE_Y, if (freiY > 0) drehLeiste.y / freiY else 0f)
+            .apply()
+    }
+
+    private fun drehLeistePositionieren() {
+        if (!einstellungen.contains(KEY_LEISTE_X)) return
+        drehLeiste.post {
+            val eltern = drehLeiste.parent as View
+            val frei = (eltern.width - drehLeiste.width).coerceAtLeast(0)
+            val freiY = (eltern.height - drehLeiste.height).coerceAtLeast(0)
+            drehLeiste.x = einstellungen.getFloat(KEY_LEISTE_X, 1f).coerceIn(0f, 1f) * frei
+            drehLeiste.y = einstellungen.getFloat(KEY_LEISTE_Y, 0f).coerceIn(0f, 1f) * freiY
+        }
+    }
+
+    // ---------------------------------------------------------------- Ordner und Favoriten
+
+    private sealed class Zeile {
+        class Ueberschrift(val text: String) : Zeile()
+        class OrdnerZeile(val ordner: Ordner, val favorit: Boolean) : Zeile()
+        object Waehlen : Zeile()
+        object Hoch : Zeile()
+        class EintragZeile(val eintrag: Dokumente.Eintrag) : Zeile()
+        class Hinweis(val text: String) : Zeile()
+    }
+
+    private inner class ZeilenAdapter(var zeilen: List<Zeile>) : BaseAdapter() {
+        override fun getCount() = zeilen.size
+        override fun getItem(position: Int) = zeilen[position]
+        override fun getItemId(position: Int) = position.toLong()
+        override fun getViewTypeCount() = 2
+        override fun getItemViewType(position: Int) = if (zeilen[position] is Zeile.Ueberschrift || zeilen[position] is Zeile.Hinweis) 0 else 1
+        override fun isEnabled(position: Int) = getItemViewType(position) == 1
+
+        override fun getView(position: Int, alt: View?, eltern: ViewGroup): View {
+            val z = zeilen[position]
+            if (getItemViewType(position) == 0) {
+                val tv = (alt ?: LayoutInflater.from(this@MainActivity).inflate(R.layout.zeile_ueberschrift, eltern, false)) as TextView
+                tv.text = if (z is Zeile.Ueberschrift) z.text else (z as Zeile.Hinweis).text
+                tv.isAllCaps = z is Zeile.Ueberschrift
+                return tv
+            }
+            val v = alt ?: LayoutInflater.from(this@MainActivity).inflate(R.layout.zeile, eltern, false)
+            val symbol = v.findViewById<ImageView>(R.id.zeileSymbol)
+            val titel = v.findViewById<TextView>(R.id.zeileTitel)
+            val unter = v.findViewById<TextView>(R.id.zeileUntertitel)
+            when (z) {
+                is Zeile.OrdnerZeile -> {
+                    symbol.setImageResource(if (z.favorit) R.drawable.ic_stern_voll else R.drawable.ic_ordner_blau)
+                    titel.text = z.ordner.name
+                    unter.text = z.ordner.pfad
+                    unter.visibility = View.VISIBLE
+                }
+                is Zeile.Waehlen -> {
+                    symbol.setImageResource(R.drawable.ic_plus_blau)
+                    titel.text = getString(R.string.ordner_waehlen)
+                    unter.visibility = View.GONE
+                }
+                is Zeile.Hoch -> {
+                    symbol.setImageResource(R.drawable.ic_hoch_blau)
+                    titel.text = getString(R.string.ordner_hoch)
+                    unter.visibility = View.GONE
+                }
+                is Zeile.EintragZeile -> {
+                    symbol.setImageResource(if (z.eintrag.istOrdner) R.drawable.ic_ordner_blau else R.drawable.ic_datei_blau)
+                    titel.text = z.eintrag.name
+                    unter.visibility = View.GONE
+                }
+                else -> {}
+            }
+            return v
+        }
+    }
+
+    private fun ordnerZeilen(): List<Zeile> {
+        val zeilen = ArrayList<Zeile>()
+        val fav = ordnerliste.favoriten()
+        if (fav.isNotEmpty()) {
+            zeilen.add(Zeile.Ueberschrift(getString(R.string.ordner_favoriten)))
+            fav.forEach { zeilen.add(Zeile.OrdnerZeile(it, true)) }
+        }
+        val letzte = ordnerliste.letzte()
+        if (letzte.isNotEmpty()) {
+            zeilen.add(Zeile.Ueberschrift(getString(R.string.ordner_letzte)))
+            letzte.forEach { zeilen.add(Zeile.OrdnerZeile(it, false)) }
+        }
+        zeilen.add(Zeile.Waehlen)
+        zeilen.add(Zeile.Hinweis(getString(R.string.ordner_hinweis)))
+        return zeilen
+    }
+
+    /** Stern-Knopf: Favoriten und zuletzt genutzte Ordner. */
+    private fun ordnerDialog() {
+        val adapter = ZeilenAdapter(ordnerZeilen())
+        val liste = ListView(this).apply { this.adapter = adapter; divider = null }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(R.string.ordner_titel)
+            .setView(liste)
+            .setNegativeButton(R.string.schliessen, null)
+            .create()
+        liste.setOnItemClickListener { _, _, pos, _ ->
+            when (val z = adapter.zeilen[pos]) {
+                is Zeile.OrdnerZeile -> { dialog.dismiss(); ordnerOeffnen(z.ordner) }
+                is Zeile.Waehlen -> {
+                    dialog.dismiss()
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(Dokumente.ordnerAuswahlIntent(null), REQ_ORDNER)
+                }
+                else -> {}
+            }
+        }
+        liste.setOnItemLongClickListener { _, v, pos, _ ->
+            val z = adapter.zeilen[pos] as? Zeile.OrdnerZeile ?: return@setOnItemLongClickListener false
+            ordnerliste.favoritUmschalten(z.ordner)
+            v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            Toast.makeText(this, if (z.favorit) R.string.favorit_entfernt else R.string.favorit_gesetzt, Toast.LENGTH_SHORT).show()
+            adapter.zeilen = ordnerZeilen()
+            adapter.notifyDataSetChanged()
+            true
+        }
+        dialog.show()
+    }
+
+    /** Ordner öffnen: mit vorhandener Freigabe direkt, sonst einmal freigeben lassen. */
+    private fun ordnerOeffnen(o: Ordner) {
+        val baum = Dokumente.freigabeFuer(this, o)
+        if (baum != null) {
+            ordnerliste.merken(o)
+            ordnerAnzeigen(baum, listOf(o.dokumentId))
+        } else {
+            wartendeFreigabe = o
+            @Suppress("DEPRECATION")
+            startActivityForResult(Dokumente.ordnerAuswahlIntent(o), REQ_ORDNER)
+        }
+    }
+
+    /** Zeigt Unterordner und PDFs; [pfad] ist der Weg vom freigegebenen Ordner bis hierher. */
+    private fun ordnerAnzeigen(baum: Uri, pfad: List<String>) {
+        val id = pfad.last()
+        val eintraege = try {
+            Dokumente.inhalt(contentResolver, baum, id)
+        } catch (_: Exception) {
+            Toast.makeText(this, R.string.ordner_fehler, Toast.LENGTH_LONG).show()
+            return
+        }
+        val zeilen = ArrayList<Zeile>()
+        if (pfad.size > 1) zeilen.add(Zeile.Hoch)
+        eintraege.forEach { zeilen.add(Zeile.EintragZeile(it)) }
+        if (eintraege.isEmpty()) zeilen.add(Zeile.Hinweis(getString(R.string.ordner_leer)))
+        val adapter = ZeilenAdapter(zeilen)
+        val liste = ListView(this).apply { this.adapter = adapter; divider = null }
+        val titel = Dokumente.anzeigeName(contentResolver, DocumentsContract.buildDocumentUriUsingTree(baum, id))
+            ?: getString(R.string.ordner_titel)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(titel)
+            .setView(liste)
+            .setNegativeButton(R.string.schliessen, null)
+            .create()
+        liste.setOnItemClickListener { _, _, pos, _ ->
+            when (val z = adapter.zeilen[pos]) {
+                is Zeile.Hoch -> { dialog.dismiss(); ordnerAnzeigen(baum, pfad.dropLast(1)) }
+                is Zeile.EintragZeile -> {
+                    dialog.dismiss()
+                    if (z.eintrag.istOrdner) {
+                        ordnerAnzeigen(baum, pfad + z.eintrag.id)
+                    } else {
+                        ordnerliste.merken(Dokumente.ordnerAusBaum(contentResolver, baum, id))
+                        oeffnen(DocumentsContract.buildDocumentUriUsingTree(baum, z.eintrag.id))
+                    }
+                }
+                else -> {}
+            }
+        }
+        dialog.show()
+    }
+
+    // ---------------------------------------------------------------- Löschen und Verschieben
+
+    private fun schreibrechtPruefen(uri: Uri): Boolean {
+        if (Dokumente.darfLoeschen(this, uri) == false) {
+            Toast.makeText(this, R.string.keine_schreibrechte, Toast.LENGTH_LONG).show()
+            return false
+        }
+        return true
+    }
+
+    private fun loeschenFragen() {
+        val uri = dokument ?: return
+        if (!schreibrechtPruefen(uri)) return
+        AlertDialog.Builder(this)
+            .setTitle(R.string.loeschen)
+            .setMessage(getString(R.string.loeschen_frage, dateiname.text))
+            .setPositiveButton(R.string.loeschen_knopf) { _, _ -> loeschen(uri) }
+            .setNegativeButton(R.string.abbrechen, null)
+            .show()
+    }
+
+    /** Dokument schließen, kurz warten, bis die Sperre aufgehoben ist, dann löschen. */
+    private fun loeschen(uri: Uri) {
+        val passwort = aktuellesPasswort
+        schliessen()
+        hintergrund.execute {
+            val ok = Dokumente.loeschenMitWarten(contentResolver, uri)
+            haupt.post {
+                if (ok) {
+                    if (einstellungen.getString(KEY_LETZTES, null) == uri.toString()) {
+                        einstellungen.edit().remove(KEY_LETZTES).apply()
+                    }
+                    seite = 0
+                    drehungen.clear()
+                    oberflaecheAktualisieren()
+                    Toast.makeText(this, R.string.geloescht, Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, R.string.loeschen_fehler, Toast.LENGTH_LONG).show()
+                    oeffnen(uri, behalteZustand = true, passwort = passwort)
+                }
+            }
+        }
+    }
+
+    private fun verschiebenStarten() {
+        val uri = dokument ?: return
+        if (!schreibrechtPruefen(uri)) return
+        @Suppress("DEPRECATION")
+        startActivityForResult(Dokumente.ordnerAuswahlIntent(Dokumente.elternOrdner(uri)), REQ_VERSCHIEBEN)
+    }
+
+    /** Kopiert die Datei in den Zielordner und löscht danach das Original. */
+    private fun verschieben(baum: Uri) {
+        val quelle = dokument ?: return
+        val passwort = aktuellesPasswort
+        val name = dateiname.text.toString()
+        val ziel = Dokumente.ordnerAusBaum(contentResolver, baum)
+        schliessen()
+        hintergrund.execute {
+            var neu: Uri? = null
+            val ok = try {
+                val ordnerUri = DocumentsContract.buildDocumentUriUsingTree(baum, ziel.dokumentId)
+                neu = DocumentsContract.createDocument(contentResolver, ordnerUri, "application/pdf", name)
+                    ?: throw IllegalStateException()
+                contentResolver.openInputStream(quelle)!!.use { ein ->
+                    contentResolver.openOutputStream(neu!!)!!.use { aus -> ein.copyTo(aus) }
+                }
+                if (Dokumente.loeschenMitWarten(contentResolver, quelle)) true else {
+                    // Original ließ sich nicht löschen: Kopie wieder entfernen, damit nichts doppelt liegt.
+                    try { DocumentsContract.deleteDocument(contentResolver, neu!!) } catch (_: Exception) {}
+                    false
+                }
+            } catch (_: Exception) {
+                neu?.let { try { DocumentsContract.deleteDocument(contentResolver, it) } catch (_: Exception) {} }
+                false
+            }
+            haupt.post {
+                if (ok && neu != null) {
+                    ordnerliste.merken(ziel)
+                    Toast.makeText(this, getString(R.string.verschoben, ziel.name), Toast.LENGTH_SHORT).show()
+                    oeffnen(neu!!, behalteZustand = true, passwort = passwort)
+                } else {
+                    Toast.makeText(this, R.string.verschieben_fehler, Toast.LENGTH_LONG).show()
+                    oeffnen(quelle, behalteZustand = true, passwort = passwort)
+                }
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- Drucken
 
     private fun drucken() {
@@ -482,6 +878,10 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQ_OEFFNEN = 1
+        private const val REQ_ORDNER = 2
+        private const val REQ_VERSCHIEBEN = 3
+        private const val KEY_LEISTE_X = "drehLeisteX"
+        private const val KEY_LEISTE_Y = "drehLeisteY"
         private const val MAX_KANTE = 4096f
         private const val MAX_PIXEL = 12_000_000f
         private const val KEY_URI = "uri"

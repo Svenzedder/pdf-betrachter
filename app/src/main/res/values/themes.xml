@@ -1,10 +1,10 @@
 <resources>
-    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="AppTheme.Basis" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">@color/primaer</item>
         <item name="android:navigationBarColor">@color/weiss</item>
-        <item name="android:windowLightNavigationBar">true</item>
         <item name="android:colorPrimary">@color/primaer</item>
         <item name="android:colorAccent">@color/primaer</item>
         <item name="android:windowBackground">@color/hintergrund</item>
     </style>
+    <style name="AppTheme" parent="AppTheme.Basis" />
 </resources>
