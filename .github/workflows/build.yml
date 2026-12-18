@@ -13,7 +13,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      # Das Android SDK ist auf den GitHub-Runnern vorinstalliert (ANDROID_HOME).
       - name: APK bauen
         run: |
           chmod +x gradlew
